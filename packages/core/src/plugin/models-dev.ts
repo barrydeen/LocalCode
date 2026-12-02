@@ -97,8 +97,12 @@ function snapshots(data: readonly ModelsDev.Snapshot[]) {
   if (cached) return cached
   const result = data
     .filter(
-      // These deprecated aliases are replaced by the canonical Azure and Google Vertex providers.
-      (provider) => provider.info.id !== "azure-cognitive-services" && provider.info.id !== "google-vertex-anthropic",
+      // Exclude deprecated aliases and OpenCode's hosted providers so only user-connected providers load.
+      (provider) =>
+        provider.info.id !== "azure-cognitive-services" &&
+        provider.info.id !== "google-vertex-anthropic" &&
+        provider.info.id !== "opencode" &&
+        provider.info.id !== "opencode-go",
     )
     .map((provider) => ({
       ...provider,

@@ -54,9 +54,8 @@ export function SidebarOnboarding(props: { context: Plugin.Context; sessionID: s
               ✕
             </text>
           </box>
-          <text fg={props.context.theme.text.muted}>OpenCode includes free models so you can start immediately.</text>
           <text fg={props.context.theme.text.muted}>
-            Connect from 75+ providers to use other models, including Claude, GPT, Gemini etc
+            Connect a provider to get started with Claude, GPT, Gemini, Ollama, or any compatible model.
           </text>
           <box
             id="sidebar.footer.getting-started.connect"

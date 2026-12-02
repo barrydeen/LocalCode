@@ -10,7 +10,6 @@ import { Slash } from "@opencode/ui/slash"
 import { Tooltip } from "@opencode/ui/tooltip"
 import { ComposerEditor } from "./editor/editor"
 import { DialogSelectModel, ModelSelectorDrawer } from "@/providers/models/select-dialog"
-import { DialogSelectModelUnpaid } from "@/providers/models/unpaid"
 import { formatKeybind, useCommand } from "@/shell/commands/command"
 import { useLanguage } from "@/runtime/i18n/language"
 import { useUsageFormat } from "@/usage/format"
@@ -31,7 +30,6 @@ export function Composer(props: {
   readOnly?: boolean
   suggestionBoundary?: () => HTMLElement | undefined
 }) {
-  const dialog = useDialog()
   const command = useCommand()
   const language = useLanguage()
 
@@ -86,7 +84,6 @@ export function Composer(props: {
             model={props.model.model.selection}
             label={modelLabel()}
             onClose={props.model.restoreFocus}
-            onUnpaidClick={() => dialog.show(() => <DialogSelectModelUnpaid model={props.model.model.selection} />)}
           />
         }
       />
@@ -104,7 +101,6 @@ function ComposerModelControl(props: {
   model: ComposerModel["model"]["selection"]
   label: ComposerModelLabel
   onClose: () => void
-  onUnpaidClick: () => void
 }) {
   // A preview paints the chip in its resting state, and the loaded names replace it in place.
   const shouldAnimate = createMemo<boolean>((previous) => previous ?? (props.loading && !props.preview))
@@ -127,7 +123,6 @@ function ComposerModelControl(props: {
   }
 
   const open = (detail: number) => {
-    if (!props.paid) return props.onUnpaidClick()
     // A pointer open keeps focus in the composer, so the dialog returns it to the caret. A keyboard open
     // (a click with no pointer presses) returns focus to this trigger instead of moving it to the editor.
     void dialog.show(() => <DialogSelectModel model={props.model} />, detail === 0 ? undefined : props.onClose)

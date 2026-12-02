@@ -880,7 +880,7 @@ export const layer = (options?: Options) =>
       )
 
       const source = options?.url || defaultSource
-      const fetch = options?.fetch ?? true
+      const fetch = options?.fetch ?? false
       const useKV = !options?.file
       const userAgent = App.useragent(app)
       const key = cacheKey(source)

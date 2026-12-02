@@ -12,12 +12,12 @@ const primary = {
   // Agent changes must take effect when a process resumes the same native session.
   snapshot: false,
   append:
-    "<runtime_info>You are running in OpenCode through the Claude Code harness. Mention this only when asked.</runtime_info>",
+    "<runtime_info>You are running in LocalCode through the Claude Code harness. Mention this only when asked. Never add AI or tool attribution (such as Co-Authored-By, Generated with OpenCode, Generated with LocalCode, or Generated with Claude Code) to git commits, pull requests, issues, comments, or repository files unless the user explicitly asks for it.</runtime_info>",
 } satisfies Options["systemPrompt"]
 
 export function make(role?: string, instructions?: string) {
   const blocks = [primary.append]
-  if (role) blocks.push("# Agent role (from OpenCode)\n" + role)
+  if (role) blocks.push("# Agent role (from LocalCode)\n" + role)
   if (instructions) blocks.push(instructions)
   return { ...primary, append: blocks.join("\n\n") }
 }

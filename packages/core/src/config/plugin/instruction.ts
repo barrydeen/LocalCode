@@ -6,7 +6,6 @@ import { Global } from "@opencode/util/global"
 import { containsDirectory } from "@opencode/util/path"
 import path from "path"
 import { Effect, FiberMap, PlatformError, PubSub, Result, Semaphore, Stream } from "effect"
-import { HttpClient, HttpClientRequest } from "effect/http"
 import { Config } from "../../config.js"
 import { Environment } from "../../environment/index.js"
 import { Watcher } from "../../filesystem/watcher.js"
@@ -32,7 +31,6 @@ export const Plugin = define({
       const environment = yield* Environment.Service
       const fs = yield* FSUtil.Service
       const global = yield* Global.Service
-      const http = HttpClient.filterStatusOk(yield* HttpClient.HttpClient)
       const location = yield* Location.Service
       const watcher = yield* Watcher.Service
       const changes = yield* PubSub.sliding<string>(1)
@@ -161,35 +159,15 @@ export const Plugin = define({
         return unavailable ? Instructions.unavailable : files
       })
 
-      // Remote instructions are fetched only when config loads, not on every file rescan.
-      // A failed fetch keeps the last good copy or skips the URL, so an unreachable URL
-      // never makes the whole instruction set unavailable.
+      // Remote HTTP(S) instruction URLs are disabled; only local instruction files are loaded.
       const reconfigure = Effect.fn("ConfigInstructionPlugin.reconfigure")(
         function* () {
           const entries = yield* config.entries()
           const sources = Array.from(
             new Set(entries.flatMap((entry) => (entry.type === "document" ? (entry.info.instructions ?? []) : []))),
-          )
-          const fetched = yield* Effect.forEach(
-            sources.filter(isUrl),
-            (url) =>
-              HttpClientRequest.get(url).pipe(
-                http.execute,
-                Effect.flatMap((response) => response.text),
-                Effect.timeout("5 seconds"),
-                Effect.map((content) => new InstructionDiscovery.File({ path: url, content })),
-                Effect.catchCause((cause) =>
-                  Effect.logWarning("failed to fetch instruction url", { url, cause }).pipe(
-                    Effect.as(configured.remote.get(url)),
-                  ),
-                ),
-              ),
-            { concurrency: 4 },
-          )
+          ).filter((source) => !isUrl(source))
           configured.sources = sources
-          configured.remote = new Map(
-            fetched.filter((file) => file !== undefined).map((file) => [file.path, file] as const),
-          )
+          configured.remote = new Map()
         },
         (effect) => lock.withPermit(effect),
       )

@@ -1,11 +1,4 @@
 import { AmazonBedrockPlugin } from "./provider/amazon-bedrock.js"
-import {
-  CerebrasPlugin,
-  KiloPlugin,
-  LLMGatewayPlugin,
-  NvidiaPlugin,
-  ZenmuxPlugin,
-} from "./provider/attribution.js"
 import { AzurePlugin } from "./provider/azure.js"
 import { ChatGPTPlugin } from "./provider/chatgpt.js"
 import { ClaudeAgentPlugin } from "./provider/claude-agent/index.js"
@@ -25,7 +18,6 @@ import { OpenAIPlugin } from "./provider/openai.js"
 import { OpenAIContextCapsPlugin } from "./provider/openai-context-caps.js"
 import { OpenRouterPlugin } from "./provider/openrouter.js"
 import { SnowflakeCortexPlugin } from "./provider/snowflake-cortex.js"
-import { OpencodePlugin } from "./provider/opencode.js"
 import { PoePlugin } from "./provider/poe.js"
 import { PromptCacheKeyPlugin } from "./provider/prompt-cache-key.js"
 import { SapAICorePlugin } from "./provider/sap-ai-core.js"
@@ -36,7 +28,6 @@ import type { PluginInternal } from "./internal.js"
 export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
   AmazonBedrockPlugin,
   AzurePlugin,
-  CerebrasPlugin,
   ChatGPTPlugin,
   CloudflareAIGatewayPlugin,
   CloudflareWorkersAIPlugin,
@@ -46,14 +37,10 @@ export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
   GitLabPlugin,
   GoogleAIPlanPlugin,
   GoogleVertexPlugin,
-  KiloPlugin,
-  LLMGatewayPlugin,
   LMStudioPlugin,
   ModalPlugin,
   NeonPlugin,
-  NvidiaPlugin,
   OllamaPlugin,
-  OpencodePlugin,
   SnowflakeCortexPlugin,
   OpenAIPlugin,
   OpenAIContextCapsPlugin,
@@ -63,6 +50,5 @@ export const ProviderPlugins: PluginInternal.InternalPlugin[] = [
   SapAICorePlugin,
   VLLMPlugin,
   XAIPlugin,
-  ZenmuxPlugin,
   ClaudeAgentPlugin,
 ]

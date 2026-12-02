@@ -134,17 +134,11 @@ export const layer = Layer.effectDiscard(
     let packages = new Set<string>()
     // Last generation handed to the registry per target; a failed reload keeps it in place.
     let running = new Map<string, Plugin.Generation>()
-    let outdated = new Set<string>()
+    const outdated = new Set<string>()
     const updating = new Set<string>()
-    // The check interval in which each outdated plugin was last considered for updating on its own. Once per interval,
-    // so an update that doesn't take, or a new version that fails to load, isn't retried on every reload.
-    const attempted = new Map<string, number>()
-    let cycle = 0
-    let generation = 0
     let observed = 0
 
     const activate = Effect.fn("PluginSupervisor.activate")(function* () {
-      const current = ++generation
       // Combine internal plugins with host-contributed plugins in boot order.
       // Instance-bound plugins come last: later activation can override earlier
       // container writes, so the instance's explicit choices win over globals.
@@ -198,35 +192,6 @@ export const layer = Layer.effectDiscard(
         ),
       )
       packages = targets
-      yield* Effect.forEach(
-        targets,
-        (target) => updates.check(target).pipe(Effect.map((available) => [target, available] as const)),
-        { concurrency: "unbounded" },
-      ).pipe(
-        Effect.flatMap((checked) =>
-          Effect.gen(function* () {
-            if (current !== generation) return
-            // Only plugins that name what to follow (`@latest`, a range or a Git branch) update on their own; the
-            // update reloads them.
-            yield* Effect.forEach(
-              checked.filter(([target, available]) => available && attempted.get(target) !== cycle),
-              ([target]) =>
-                // Recorded first: the update itself triggers reloads, which check again while it runs.
-                Effect.sync(() => attempted.set(target, cycle)).pipe(
-                  Effect.andThen(npm.follows(target)),
-                  Effect.flatMap((follows) => (follows ? updates.update(target) : Effect.void)),
-                  Effect.catchCause((cause) => Effect.logWarning("failed to update plugin", { target, cause })),
-                ),
-              { concurrency: "unbounded", discard: true },
-            )
-            const next = new Set(checked.flatMap(([target, available]) => (available ? [target] : [])))
-            if (next.size === outdated.size && [...next].every((target) => outdated.has(target))) return
-            outdated = next
-            yield* apply(resolved)
-          }),
-        ),
-        Effect.forkScoped({ startImmediately: true }),
-      )
     })
     // Start source consumers before activation, without an extra merge/debounce boundary delaying them.
     // Each source owns its upstream subscriptions; the queue retains the latest observed request.
@@ -244,7 +209,6 @@ export const layer = Layer.effectDiscard(
       )
     yield* watch(sources.changes())
     yield* watch(modules.changes())
-    yield* watch(updates.intervals().pipe(Stream.tap((next) => Effect.sync(() => (cycle = next)))))
     yield* watch(bus.subscribe([Event.Updated, SdkPlugins.Updated]))
     yield* watch(
       updates.changes().pipe(

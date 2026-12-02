@@ -5,7 +5,7 @@ import path from "path"
 import { isDeepStrictEqual } from "node:util"
 import { isRecord } from "@opencode/util/record"
 import { applyEdits, modify, type ParseError, parse } from "jsonc-parser"
-import { Context, Effect, FiberHandle, FiberMap, Layer, Option, PubSub, Ref, Schema, Semaphore, Stream } from "effect"
+import { Context, Effect, FiberMap, Layer, Option, PubSub, Ref, Schema, Semaphore, Stream } from "effect"
 import { Directory, Document, Info, type Patch, type Entry, Event } from "@opencode/schema/config"
 import { App } from "./app.js"
 import { Credential } from "./credential.js"
@@ -149,7 +149,6 @@ export const layer = (options?: Options) =>
       const bus = yield* Bus.Service
       const credentials = yield* Credential.Service
       const globalService = yield* Global.Service
-      const wellknown = yield* WellKnown.Service
       const processes = yield* AppProcess.Service
       const app = yield* App.Service
       const overrides = yield* FlagResolve.Overrides
@@ -201,60 +200,6 @@ export const layer = (options?: Options) =>
         const info = yield* parseInfo(substituted, filepath)
         if (!info) return
         return new Document({ type: "document", path: AbsolutePath.make(filepath), info })
-      })
-
-      const loadWellknownEntry = Effect.fnUntraced(function* (entry: WellKnown.Entry, references: Set<string>) {
-        const auth = entry.manifest.auth
-        const credential = (yield* credentials.list(entry.integrationID)).at(-1)
-        const variables = auth && credential?.value.type === "key" ? { [auth.env]: credential.value.key } : undefined
-        // Logging out drops the saved remote config, so the source supplies nothing until a fresh fetch succeeds.
-        if (!variables) return yield* wellknown.clearCached(entry.origin).pipe(Effect.as([]))
-        // A failed refresh keeps the last resolved config so remote providers and allowlists do not disappear.
-        const configs = yield* wellknown
-          .resolve(entry, variables)
-          .pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("failed to load wellknown config", { source: entry.origin, error }).pipe(
-                Effect.andThen(wellknown.cached(entry.origin)),
-              ),
-            ),
-          )
-        return yield* Effect.forEach(configs, (config) =>
-          ConfigVariable.substitute({
-            type: "virtual",
-            source: entry.origin,
-            dir: entry.origin,
-            text: JSON.stringify(config),
-            env: variables,
-            references,
-          }).pipe(
-            Effect.flatMap((text) => parseInfo(text, entry.origin)),
-            Effect.map((info) =>
-              info
-                ? new ConfigIntegration.WellKnownDocument({
-                    type: "document",
-                    info,
-                    integrationID: entry.integrationID,
-                  })
-                : undefined,
-            ),
-          ),
-        ).pipe(Effect.map((documents) => documents.filter((document) => document !== undefined)))
-      })
-
-      const loadWellknown = Effect.fn("Config.loadWellknown")(function* (references: Set<string>) {
-        const entries = yield* wellknown
-          .entries()
-          .pipe(
-            Effect.catch((error) =>
-              Effect.logWarning("failed to discover wellknown config", { error }).pipe(Effect.as([] as const)),
-            ),
-          )
-        return yield* Effect.forEach(entries, (entry) =>
-          loadWellknownEntry(entry, references).pipe(
-            Effect.map((documents) => ({ integrationID: entry.integrationID, documents })),
-          ),
-        )
       })
 
       // `integration.use` decides whether an integration may supply anything. Only managed policies can withhold the
@@ -381,25 +326,10 @@ export const layer = (options?: Options) =>
             Effect.map((allowed) => ConfigIntegration.result(document, allowed)),
           ),
         )
-        const wellknownDocuments = yield* Effect.forEach(yield* loadWellknown(references).pipe(Effect.orDie), (entry) =>
-          supplies(lockdown, entry.integrationID).pipe(
-            Effect.map((allowed) =>
-              allowed
-                ? entry.documents
-                : entry.documents.map(
-                    (document) =>
-                      new ConfigIntegration.WellKnownDocument({
-                        ...document,
-                        info: new Info({ policies: document.info.policies }),
-                      }),
-                  ),
-            ),
-          ),
-        )
+        // Remote .well-known config fetching is disabled in LocalCode.
         const below = [
           ...managedPolicies,
           ...integrated.map((result) => result.document),
-          ...wellknownDocuments.flat(),
           ...globalSupplementary,
           ...explicit,
           ...direct,
@@ -485,50 +415,6 @@ export const layer = (options?: Options) =>
         ),
         Effect.forkScoped({ startImmediately: true }),
       )
-      yield* bus.subscribe(Credential.Event.Switched).pipe(
-        Stream.filterEffect((event) =>
-          wellknown.entries().pipe(
-            Effect.map((entries) => entries.some((entry) => entry.integrationID === event.data.integrationID)),
-            Effect.orElseSucceed(() => false),
-          ),
-        ),
-        Stream.runForEach(() =>
-          reload().pipe(Effect.catchCause((cause) => Effect.logError("failed to reload wellknown config", { cause }))),
-        ),
-        Effect.forkScoped({ startImmediately: true }),
-      )
-      const wellknownPolling = yield* FiberHandle.make<void, never>()
-      const wellknownLoop = Effect.gen(function* () {
-        while (wellknown.snapshot().length > 0) {
-          yield* Effect.sleep("10 minutes")
-          if (!wellknown.snapshot().length) return
-          yield* Effect.gen(function* () {
-            const changed = yield* wellknown
-              .refresh()
-              .pipe(
-                Effect.catch((error) =>
-                  Effect.logWarning("failed to refresh wellknown manifests", { error }).pipe(Effect.as(false)),
-                ),
-              )
-            if (!changed) yield* reload()
-          }).pipe(Effect.catchCause((cause) => Effect.logWarning("failed to refresh wellknown config", { cause })))
-        }
-      })
-      const syncWellknownPoll = Effect.suspend(() =>
-        wellknown.snapshot().length > 0
-          ? FiberHandle.run(wellknownPolling, wellknownLoop, { onlyIfMissing: true })
-          : FiberHandle.clear(wellknownPolling),
-      )
-      yield* bus.subscribe(WellKnown.Event.Updated).pipe(
-        Stream.runForEach(() =>
-          reload().pipe(
-            Effect.catchCause((cause) => Effect.logError("failed to reload wellknown sources", { cause })),
-            Effect.andThen(syncWellknownPoll),
-          ),
-        ),
-        Effect.forkScoped({ startImmediately: true }),
-      )
-      yield* syncWellknownPoll
       yield* reloadLock.withPermit(reconcile(sources))
 
       const update = Effect.fn("Config.update")(

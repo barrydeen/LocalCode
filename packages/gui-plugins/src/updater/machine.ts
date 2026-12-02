@@ -204,17 +204,12 @@ export const make = Effect.fn("Updater.make")(function* (dependencies: Dependenc
 
   init.effects.forEach(perform)
   yield* Effect.addFinalizer(() => Effect.sync(() => dispatch({ type: "disposed" })))
-  const starting = yield* check.pipe(Effect.forkScoped)
-  yield* Effect.gen(function* () {
-    yield* Effect.sleep("10 minutes")
-    yield* check
-  }).pipe(Effect.forever, Effect.forkScoped)
 
   return {
     check,
     install,
     state: () => current.view,
-    started: Fiber.join(starting).pipe(Effect.orDie),
+    started: Effect.succeed(current.view),
   }
 })
 
