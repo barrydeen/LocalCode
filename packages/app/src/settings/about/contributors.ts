@@ -1,7 +1,5 @@
 const CREDITED_CONTRIBUTORS = 16
 
-let request: Promise<number> | undefined
-
 export const FALLBACK_OTHER_CONTRIBUTORS = 935
 
 export function otherContributorCount(link: string | null) {
@@ -12,16 +10,7 @@ export function otherContributorCount(link: string | null) {
   return total - CREDITED_CONTRIBUTORS
 }
 
-export function loadOtherContributorCount(fetcher: typeof fetch) {
-  request ??= fetcher("https://api.github.com/repos/anomalyco/opencode/contributors?anon=1&per_page=1", {
-    headers: {
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-  }).then(
-    (response) => (response.ok ? otherContributorCount(response.headers.get("Link")) : FALLBACK_OTHER_CONTRIBUTORS),
-    () => FALLBACK_OTHER_CONTRIBUTORS,
-  )
-
-  return request
+// Remote GitHub API fetches are disabled in LocalCode.
+export function loadOtherContributorCount(_fetcher: typeof fetch) {
+  return Promise.resolve(FALLBACK_OTHER_CONTRIBUTORS)
 }

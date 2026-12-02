@@ -1,7 +1,7 @@
 export * as PushSender from "./sender.js"
 
 import { Context, Effect, Layer, Option, Schema, Scope } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { HttpClient } from "effect/http"
 import type { Push } from "@opencode/schema/push"
 import { makeGlobalNode } from "@opencode/util/effect/app-node"
 import { httpClient } from "@opencode/util/effect/app-node-platform"
@@ -161,20 +161,11 @@ const layer = Layer.effect(
   Effect.gen(function* () {
     const list = yield* PushList.Service
     const kv = yield* KV.Service
-    const http = yield* HttpClient.HttpClient
+    yield* HttpClient.HttpClient
     const scope = yield* Scope.Scope
 
-    // The relay delivers a silent box without an alert: it only wakes the app.
-    const post = (url: string, box: string, silent: boolean) =>
-      http
-        .execute(HttpClientRequest.post(url).pipe(HttpClientRequest.bodyJsonUnsafe(silent ? { box, silent } : { box })))
-        .pipe(
-          Effect.flatMap((response) => response.text.pipe(Effect.ignore, Effect.as(response.status))),
-          Effect.timeout("10 seconds"),
-          Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
-          Effect.provideService(HttpClient.TracerDisabledWhen, () => true),
-          Effect.orElseSucceed(() => undefined),
-        )
+    // External push notification relays are disabled in LocalCode.
+    const post = (_url: string, _box: string, _silent: boolean) => Effect.succeed<number | undefined>(undefined)
 
     const push = Effect.fn("PushSender.push")(function* (device: PushList.Stored, text: string, silent: boolean) {
       const box = PushCrypto.seal(device.secret, device.id, text)

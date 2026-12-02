@@ -40,7 +40,7 @@ export function createWebPlatform(version: string) {
 
       const notification = new Notification(title, {
         body: description ?? "",
-        icon: "https://opencode.ai/favicon-96x96-v3.png",
+        icon: `${import.meta.env.BASE_URL}web-app-manifest-192x192.png`,
       })
 
       notification.onclick = () => {

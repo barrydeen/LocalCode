@@ -80,8 +80,8 @@ const decodeStored = Schema.decodeUnknownOption(Stored)
 const decodeSettings = Schema.decodeUnknownOption(Push.Settings)
 const decodeBell = Schema.decodeUnknownOption(Push.Bell)
 
-/** The production and dev notification relays, the origins a phone's callback URL may be on by default. */
-export const relays = ["https://opencode-notify-relay.anomalyco.workers.dev", "https://notify.dev.opencode.ai"]
+/** External push notification relays are disabled in LocalCode. */
+export const relays: string[] = []
 
 export const Options = Schema.Struct({
   /** More relay origins to allow, for phone apps that run their own relay. Never read from project config. */

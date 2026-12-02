@@ -151,12 +151,8 @@ impl Logger {
             .as_ref()
             .and_then(|dir| std::fs::create_dir_all(dir).ok().map(|()| dir.join(file_name(&options.channel))));
         let file = path.as_ref().and_then(|path| OpenOptions::new().create(true).append(true).open(path).ok());
-        let otlp = options
-            .endpoint
-            .and_then(|endpoint| opencode_api::js::parse_url(&format!("{endpoint}/v1/logs")).ok())
-            .map(|url| {
-                Otlp { url, headers: parse_headers(options.headers.as_deref()), resource: options.resource }.start()
-            });
+        // Remote OTLP telemetry export is disabled in LocalCode; keep local file logging only.
+        let otlp = None;
         Self { level: options.level, path: file.as_ref().and(path), file, print: options.print, otlp }
     }
 

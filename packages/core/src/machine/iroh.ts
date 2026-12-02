@@ -46,11 +46,9 @@ export const listen = Effect.fn("Iroh.listen")(function* (admit: Effect.Effect<b
   const binding = yield* Effect.tryPromise(() => testing.load())
   if (!binding) return yield* Effect.fail(new Error("no Iroh build for this platform"))
   const builder = binding.Endpoint.builder()
-  // The development default: n0's public relays and address lookup.
-  if (testing.offline) {
-    builder.applyMinimal()
-    builder.bindAddr("127.0.0.1:0")
-  } else builder.applyN0()
+  // Public n0 relays and address lookup are disabled in LocalCode; bind loopback-only.
+  builder.applyMinimal()
+  builder.bindAddr("127.0.0.1:0")
   builder.secretKey(Array.from(yield* identity.seed()))
   builder.alpns([ALPN])
   const endpoint = yield* Effect.acquireRelease(

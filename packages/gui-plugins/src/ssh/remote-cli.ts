@@ -1,7 +1,6 @@
 export * as RemoteCli from "./remote-cli"
 
 import { Effect, Schema } from "effect"
-import { HttpClient, HttpClientResponse } from "effect/http"
 
 export class Failure extends Schema.TaggedError<Failure>()("RemoteCliFailure", {
   code: Schema.Literals(["platform", "version", "install"]),
@@ -87,10 +86,7 @@ export function installScript(input: { version: string; directory?: string; sour
   // The managed CLI installer also configures the user's shell PATH. Private
   // installations use archives so their destination and shell setup stay isolated.
   if (input.source.type === "installer")
-    return `set -eu
-curl -fsSL https://raw.githubusercontent.com/anomalyco/opencode/v2/install | bash -s -- ${input.source.binary ? `--binary ${input.source.binary}` : `--version ${quote(version)}`}
-${verifyScript('"$HOME/.opencode/bin/opencode"', version)}
-`
+    return `echo "Remote CLI installation is disabled in LocalCode. Install LocalCode manually on the remote host." >&2; exit 1\n`
 
   return `set -eu
 umask 077
@@ -121,17 +117,6 @@ function verifyScript(command: string, version: string) {
   return `test "$(${command} --version | awk '{print $NF}' | sed 's/^v//')" = ${quote(version)}`
 }
 
-const Beta = Schema.Struct({ version: Schema.String.check(Schema.isPattern(/^0\.0\.0-beta-\d+(?:\.\d+)?$/)) })
-
 export const latestBeta = Effect.fn("RemoteCli.latestBeta")(function* () {
-  const http = yield* HttpClient.HttpClient
-
-  const metadata = yield* http.get("https://registry.npmjs.org/@opencode%2fcli/beta").pipe(
-    Effect.flatMap(HttpClientResponse.filterStatusOk),
-    Effect.flatMap(HttpClientResponse.schemaBodyJson(Beta)),
-    Effect.timeout("30 seconds"),
-    Effect.mapError(() => new Failure({ code: "install", detail: "https://registry.npmjs.org/@opencode%2fcli/beta" })),
-  )
-
-  return metadata.version
+  return yield* Effect.fail(new Failure({ code: "install", detail: "Remote CLI downloads are disabled in LocalCode." }))
 })

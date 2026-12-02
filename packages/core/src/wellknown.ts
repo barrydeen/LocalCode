@@ -64,14 +64,12 @@ export const Event = {
 
 const requestTimeout = "15 seconds"
 
-export const inspect = Effect.fn("WellKnown.inspect")(function* (origin: string) {
-  const url = `${origin.replace(/\/+$/, "")}/.well-known/opencode`
-  const http = HttpClient.filterStatusOk(yield* HttpClient.HttpClient)
-  return yield* http.execute(HttpClientRequest.get(url).pipe(HttpClientRequest.acceptJson)).pipe(
-    Effect.flatMap(HttpClientResponse.schemaBodyJson(Manifest)),
-    Effect.timeout(requestTimeout),
-    Effect.mapError((cause) => new Error(`Failed to load wellknown manifest from ${url}`, { cause })),
-  )
+export const inspect = Effect.fn("WellKnown.inspect")(function* (_origin: string) {
+  return yield* Effect.fail<Error>(new Error("Remote .well-known configuration is disabled in LocalCode")) as Effect.Effect<
+    typeof Manifest.Type,
+    Error,
+    HttpClient.HttpClient
+  >
 })
 
 export const resolve = Effect.fn("WellKnown.resolve")(function* (input: ResolveInput) {

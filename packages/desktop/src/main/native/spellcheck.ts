@@ -9,8 +9,11 @@ import { nativeLanguageOptions, nativeT } from "./translations"
 const choosesLanguages = process.platform !== "darwin"
 
 export function applySpellcheck() {
-  // Setting languages also turns the spellchecker on, so the stored on/off state goes last.
-  if (choosesLanguages) session.defaultSession.setSpellCheckerLanguages(spellcheckLanguages())
+  // Prevent Electron's Hunspell from downloading dictionaries over the network.
+  if (choosesLanguages) {
+    session.defaultSession.setSpellCheckerDictionaryDownloadURL("https://0.0.0.0/")
+    session.defaultSession.setSpellCheckerLanguages(spellcheckLanguages())
+  }
 
   session.defaultSession.setSpellCheckerEnabled(getSpellcheckEnabled())
 }

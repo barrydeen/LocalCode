@@ -135,17 +135,8 @@ export function decodeGitHubPR(body: string): PullRequestInfo | undefined {
 
 export type GitHubPRFetcher = (ref: PullRequestRef) => Promise<PullRequestInfo | undefined>
 
-const defaultFetcher: GitHubPRFetcher = async (ref) => {
-  const response = await fetch(`https://api.github.com/repos/${ref.owner}/${ref.repo}/pulls/${ref.number}`, {
-    headers: { Accept: "application/vnd.github+json" },
-    credentials: "omit",
-  }).catch(() => undefined)
-
-  if (!response?.ok) return undefined
-  const body = await response.text().catch(() => undefined)
-
-  return body ? decodeGitHubPR(body) : undefined
-}
+// Automatic GitHub API lookups for PR links are disabled in LocalCode.
+const defaultFetcher: GitHubPRFetcher = async (_ref) => undefined
 
 /** Reactive, TTL-cached GitHub PR metadata lookup with in-flight deduplication and negative caching for private repos. */
 export function createGitHubPRCache(fetcher: GitHubPRFetcher = defaultFetcher, now: () => number = () => Date.now()) {

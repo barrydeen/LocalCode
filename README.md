@@ -27,7 +27,13 @@ A local-first fork of [OpenCode](https://github.com/anomalyco/opencode) with hos
    - OpenCode Console remote config, instructions, and skills polling (`opencode.ai/console`) is removed.
    - Remote HTTP(S) instruction and skill URL fetching is disabled (local files/directories only).
    - `.well-known/opencode` remote config manifest discovery and 10-minute polling are disabled.
-   - Background `models.opencode.ai` catalog polling is disabled by default (uses the bundled offline snapshot).
+   - Background `models.opencode.ai` catalog polling is disabled (always uses the bundled offline snapshot or local file).
+
+5. **No telemetry or phone-home network calls**
+   - Sentry crash reporting (`@sentry/solid` and `@sentry/vite-plugin`) and OTLP telemetry exporters (TS & Rust) are removed/disabled.
+   - Built-in keyless third-party websearch proxies (`exa`, `firecrawl`, `parallel`, `tavily`, `tinyfish`), Anomaly push notification relays, Iroh public `n0.computer` relays, `@opentunnel/client` remote tunnels, and OpenCode Console/Zen usage limit fetches are removed/disabled.
+   - Silent third-party UI fetches are removed: Google favicon proxy on markdown links, remote markdown media auto-loading, GitHub contributors/PR auto-fetches, TUI runtime Tree-sitter GitHub downloads, `opencode.ai` notification/project favicons, Electron Hunspell dictionary downloads, UTM tip toasts, and Ripgrep/CLI auto-downloads.
+   - `*.opencode.ai` CORS trust and `opencode.ai` MCP OAuth CIMD metadata delegation are removed.
 
 ## Building Locally
 

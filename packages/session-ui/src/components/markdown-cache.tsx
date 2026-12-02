@@ -161,6 +161,17 @@ if (typeof window !== "undefined" && purifier.isSupported) {
       return
     }
 
+    // Never auto-fetch remote http(s) media assets when rendering markdown.
+    if (
+      /^(img|video|audio|source|track)$/.test(tag) &&
+      /^(src|srcset|poster)$/.test(name) &&
+      /^\s*https?:/i.test(attr.attrValue)
+    ) {
+      attr.keepAttr = false
+
+      return
+    }
+
     const sized = /^(?:img|table|th|td|col|svg|video)$/.test(tag)
 
     if ((name === "width" || (tag === "svg" && name === "height")) && sized) {

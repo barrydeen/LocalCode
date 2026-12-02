@@ -2,7 +2,6 @@ import { Cause, Clock, Context, Duration, Effect, Layer, Option, Result, Schedul
 import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http"
 import { ConfigProvider } from "@opencode/schema/config/provider"
 import { MaxTokensField, MediaInput } from "@opencode/schema/model-compatibility"
-import { ModelsDev } from "@opencode/schema/models-dev"
 import { Money } from "@opencode/schema/money"
 import { FreeformFormat } from "@opencode/schema/tool"
 import { App } from "./app.js"
@@ -868,7 +867,7 @@ export const layer = (options?: Options) =>
     Service,
     Effect.gen(function* () {
       const fs = yield* FSUtil.Service
-      const bus = yield* Bus.Service
+      yield* Bus.Service
       const app = yield* App.Service
       const kv = yield* KV.Service
       const http = (yield* HttpClient.HttpClient).pipe(
@@ -880,7 +879,8 @@ export const layer = (options?: Options) =>
       )
 
       const source = options?.url || defaultSource
-      const fetch = options?.fetch ?? false
+      // Remote models.opencode.ai catalog fetching is disabled in LocalCode; always use local file or bundled snapshot.
+      const fetch = false
       const useKV = !options?.file
       const userAgent = App.useragent(app)
       const key = cacheKey(source)
@@ -1004,48 +1004,8 @@ export const layer = (options?: Options) =>
       )
       const get = (speeds = false) => caches[Number(speeds)][0]
 
-      const refresh = Effect.fn("ModelsDev.refresh")(function* (force = false) {
-        yield* lock
-          .withPermit(
-            Effect.gen(function* () {
-              const stored =
-                memory.meta ??
-                Option.getOrUndefined(
-                  Schema.decodeUnknownOption(CacheMeta)((yield* kv.get(metaKey)) ?? (yield* kv.get(key))),
-                )
-              if (!force && stored && (yield* Clock.currentTimeMillis) - stored.updatedAt < Duration.toMillis(ttl))
-                return
-              // Only revalidate with ETag when a digest backs the cached body, so a 304 can't preserve an empty cache.
-              const response = yield* fetchApi(!force && stored?.digest ? stored.etag : undefined)
-              const digest = response && bodyDigest(response.text)
-              // Skip invalidation and Refreshed for a byte-identical or 304 response.
-              if (!force && stored && (!response || stored.digest === digest)) {
-                memory.pending = undefined
-                const entry = metaEntry(yield* Clock.currentTimeMillis, stored.digest, response?.etag ?? stored.etag)
-                if (memory.meta) {
-                  memory.meta = entry
-                  return
-                }
-                yield* tryKV("Failed to cache models.dev metadata", kv.set(metaKey, entry))
-                return
-              }
-              if (!response) return
-              const catalog = yield* decodeCatalog(response.text)
-              if (Object.keys(catalog).length === 0) {
-                yield* Effect.logWarning("Ignored empty models.dev catalog")
-                return
-              }
-              yield* writeCache(response.text, response.etag, digest)
-              memory.pending = { catalog, remaining: new Set(populated) }
-              populated.clear()
-              yield* Effect.forEach(caches, ([, invalidate]) => invalidate, { discard: true })
-              yield* bus.publish(ModelsDev.Event.Refreshed, {}, { global: true })
-            }),
-          )
-          .pipe(
-            Effect.tapCause((cause) => Effect.logError("Failed to fetch models.dev", { cause })),
-            Effect.ignore,
-          )
+      const refresh = Effect.fn("ModelsDev.refresh")(function* (_force = false) {
+        return undefined
       })
 
       if (fetch && !process.argv.includes("--get-yargs-completions"))
